@@ -12,6 +12,11 @@ const EVERREAL_CLIENT_ID = process.env.EVERREAL_CLIENT_ID;
 const EVERREAL_CLIENT_SECRET = process.env.EVERREAL_CLIENT_SECRET;
 const EVERREAL_LISTINGS_URL = process.env.EVERREAL_LISTINGS_URL;
 
+// Public exposé base (used to determine price visibility)
+// === NEW: priceOnRequest ===
+const EVERREAL_PUBLIC_EXPOSE_BASE = 'https://wekagmbh.everreal.co/api/prism/public/expose';
+// ==========================
+
 // ---- 1. Get EverReal Access Token ----
 async function getEverRealToken() {
   try {
@@ -145,7 +150,7 @@ async function createFramerItem(collectionId, slug, fieldData) {
   return newItem[0];
 }
 
-// CHANGED: only include slug in the payload if one is passed.
+// Only include slug in the payload if one is passed.
 // Pass null/undefined to preserve the existing slug (used for inactivation).
 async function updateFramerItem(collectionId, itemId, slug, fieldData) {
   const framer = await getFramerConnection();
@@ -156,7 +161,7 @@ async function updateFramerItem(collectionId, itemId, slug, fieldData) {
   await collection.addItems([payload]);
 }
 
-// Build field entry (unchanged)
+// Build field entry
 function buildFieldEntry(fieldInfo, value) {
   const type = fieldInfo.type;
   if (type === 'string') {
@@ -179,7 +184,7 @@ function buildFieldEntry(fieldInfo, value) {
 }
 
 // =====================================================================
-// NEW: Slug helpers (this is the ONLY new logic)
+// Slug helpers (unchanged from earlier fix)
 // =====================================================================
 
 function isUuid(slug) {
@@ -273,7 +278,66 @@ function uniqueSlug(baseSlug, listing, reserved) {
 }
 
 // =====================================================================
-// Sync (only slug lines changed)
+// === NEW: priceOnRequest helpers ===
+// =====================================================================
+
+/**
+ * Fetch the priceUponRequest flag from the public exposé REST endpoint.
+ * Returns:
+ *   true  → price is hidden (show "Preis auf Anfrage")
+ *   false → price is shown
+ *   null  → could not determine (network error, missing field, unexpected shape)
+ *
+ * Note: we call the same endpoint the public website uses, unauthenticated.
+ * The reporting GraphQL API does NOT expose this flag (verified via introspection).
+ */
+async function getPriceUponRequest(listingId) {
+  const url = `${EVERREAL_PUBLIC_EXPOSE_BASE}/${listingId}`;
+  try {
+    const r = await axios.get(url, {
+      timeout: 10000,
+      headers: {
+        'User-Agent': 'everreal-framer-sync/1.0 (price-visibility-check)',
+        'Accept': 'application/json',
+      },
+      validateStatus: () => true,
+    });
+    if (r.status !== 200) {
+      console.warn(`⚠️ priceUponRequest fetch for ${listingId} returned HTTP ${r.status}`);
+      return null;
+    }
+    const cd = r.data?.contractDetails;
+    if (!cd) return null; // unexpected shape
+    if (cd.priceUponRequest === true) return true;
+    if (cd.priceUponRequest === false || cd.priceUponRequest === null) return false;
+    return null; // undefined or unknown type
+  } catch (err) {
+    console.warn(`⚠️ priceUponRequest fetch failed for ${listingId}: ${err.message}`);
+    return null;
+  }
+}
+
+/**
+ * Run an async function over an array with bounded concurrency.
+ * Prevents overwhelming the public endpoint with 80+ parallel requests.
+ */
+async function mapWithConcurrency(items, fn, concurrency = 5) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  async function worker() {
+    while (true) {
+      const i = cursor++;
+      if (i >= items.length) return;
+      results[i] = await fn(items[i], i);
+    }
+  }
+  const n = Math.min(concurrency, items.length);
+  await Promise.all(Array.from({ length: n }, () => worker()));
+  return results;
+}
+
+// =====================================================================
+// Sync
 // =====================================================================
 
 async function sync() {
@@ -290,8 +354,13 @@ async function sync() {
     updated: 0,
     inactivated: 0,
     virtualTourLinksSet: 0,
-    slugsMigrated: 0,    // NEW
-    slugsPreserved: 0,   // NEW
+    slugsMigrated: 0,
+    slugsPreserved: 0,
+    // === NEW: priceOnRequest ===
+    priceOnRequestTrue: 0,
+    priceOnRequestFalse: 0,
+    skipped: 0,
+    // ==========================
   };
 
   try {
@@ -303,13 +372,21 @@ async function sync() {
     console.log(`📋 Fetched ${stats.listingsFetched} active listings from EverReal.`);
 
     const schema = await getCollectionSchema(FRAMER_COLLECTION_ID);
+
+    // === NEW: fail fast if priceOnRequest field is missing ===
+    if (!schema.priceOnRequest) {
+      throw new Error(
+        'CMS field "priceOnRequest" (boolean) is missing from the Framer Listings collection. ' +
+        'Add it manually in Framer before running the sync.'
+      );
+    }
+    // ========================================================
+
     const existingItems = await getFramerItems(FRAMER_COLLECTION_ID);
     stats.existingItems = existingItems.length;
 
     const idFieldId = schema.id.id;
     const framerMap = new Map();
-
-    // NEW: track every readable slug already in the collection so we don't collide
     const reservedSlugs = new Set();
 
     existingItems.forEach((item) => {
@@ -324,8 +401,38 @@ async function sync() {
 
     console.log(`📊 Found ${framerMap.size} existing items with matching IDs`);
 
-    for (const listing of listings) {
+    // === NEW: fetch price visibility flags for all listings upfront ===
+    console.log(`🔎 Fetching price visibility flags for ${listings.length} listings (concurrency 5)...`);
+    const priceFetchStart = Date.now();
+    const priceFlags = await mapWithConcurrency(
+      listings,
+      (l) => getPriceUponRequest(String(l.id)),
+      5
+    );
+    const priceFetchMs = Date.now() - priceFetchStart;
+
+    const hiddenCount = priceFlags.filter((f) => f === true).length;
+    const unknownCount = priceFlags.filter((f) => f === null).length;
+    const shownCount = listings.length - hiddenCount - unknownCount;
+    console.log(
+      `   → ${hiddenCount} hidden, ${shownCount} shown, ${unknownCount} unknown (took ${priceFetchMs}ms)`
+    );
+    // =================================================================
+
+    // Main processing loop (now indexed to access priceFlags[i])
+    for (let i = 0; i < listings.length; i++) {
+      const listing = listings[i];
       const listingId = String(listing.id);
+
+      // === NEW: skip listings where we couldn't determine visibility ===
+      const priceHidden = priceFlags[i];
+      if (priceHidden === null) {
+        console.warn(`⚠️ Skipping ${listingId} — could not determine price visibility`);
+        stats.skipped++;
+        continue;
+      }
+      // =================================================================
+
       const fieldData = {};
 
       const addField = (fieldName, value) => {
@@ -338,7 +445,7 @@ async function sync() {
         if (entry) fieldData[fieldInfo.id] = entry;
       };
 
-      // ---- Field mappings (unchanged) ----
+      // ---- Existing field mappings ----
       addField('id', listingId);
       addField('title', listing.title);
       addField('type', listing.type);
@@ -359,22 +466,29 @@ async function sync() {
       addField('descriptions_location', listing.descriptions?.location);
       addField('descriptions_other', listing.descriptions?.other);
 
-      // VirtualTourLink (unchanged)
       const exposeUrl = `https://wekagmbh.everreal.co/candidates/public/expose/${listingId}`;
       addField('virtualTourLink', exposeUrl);
       console.log(`🔗 Generated virtualTourLink for ${listingId}: ${exposeUrl}`);
       stats.virtualTourLinksSet++;
 
-      // ---- NEW: decide what slug to write ----
+      // === NEW: write the visibility flag ===
+      addField('priceOnRequest', priceHidden);
+      if (priceHidden) {
+        stats.priceOnRequestTrue++;
+        console.log(`💰 ${listingId} — price hidden (writes priceOnRequest: true)`);
+      } else {
+        stats.priceOnRequestFalse++;
+      }
+      // ======================================
+
+      // ---- Slug handling (unchanged) ----
       const existingItem = framerMap.get(listingId);
       let slugToWrite = null;
 
       if (existingItem && isReadableSlug(existingItem.slug)) {
-        // Already SEO-friendly → preserve exactly
         slugToWrite = existingItem.slug;
         stats.slugsPreserved++;
       } else {
-        // UUID or empty → generate readable slug
         const base = buildBaseSlug(listing);
         const candidate = uniqueSlug(base, listing, reservedSlugs);
         reservedSlugs.add(candidate);
@@ -384,7 +498,6 @@ async function sync() {
           console.log(`🔧 Slug migration for ${listingId}: "${existingItem.slug || '(empty)'}" → "${candidate}"`);
         }
       }
-      // --------------------------------------------
 
       try {
         if (existingItem) {
@@ -403,7 +516,7 @@ async function sync() {
       }
     }
 
-    // ---- Inactivate old listings (unchanged, except slug NOT touched) ----
+    // ---- Inactivate old listings (unchanged, slug NOT touched) ----
     const fetchedIds = new Set(listings.map(l => l.id));
     for (const [listingId, item] of framerMap) {
       if (!fetchedIds.has(listingId)) {
@@ -415,7 +528,6 @@ async function sync() {
           fieldData[schema.status.id] = { type: 'string', value: 'INACTIVE' };
         }
         try {
-          // CHANGED: pass null so the existing slug is NOT overwritten on inactivation
           await updateFramerItem(FRAMER_COLLECTION_ID, item.id, null, fieldData);
           stats.inactivated++;
           console.log(`🔕 Inactivated listing ${listingId}`);
@@ -426,7 +538,22 @@ async function sync() {
     }
 
     console.log('✅ Sync completed!');
-    console.log(`📊 Summary: ${stats.created} created, ${stats.updated} updated, ${stats.inactivated} inactivated, ${stats.virtualTourLinksSet} virtualTourLinks set, ${stats.slugsMigrated} slugs migrated, ${stats.slugsPreserved} slugs preserved.`);
+    console.log(
+      `📊 Summary: ${stats.created} created, ${stats.updated} updated, ${stats.inactivated} inactivated, ` +
+      `${stats.virtualTourLinksSet} virtualTourLinks set, ${stats.slugsMigrated} slugs migrated, ` +
+      `${stats.slugsPreserved} slugs preserved.`
+    );
+    console.log(
+      `💰 priceOnRequest: ${stats.priceOnRequestTrue} hidden, ${stats.priceOnRequestFalse} shown, ` +
+      `${stats.skipped} skipped (unknown).`
+    );
+    if (stats.skipped > 0) {
+      console.warn(
+        `⚠️ ${stats.skipped} listing(s) were skipped because price visibility could not be determined. ` +
+        `They retain their previous CMS state. Check logs above for which IDs.`
+      );
+    }
+
     return stats;
   } catch (error) {
     console.error('❌ Sync failed:', error.message);

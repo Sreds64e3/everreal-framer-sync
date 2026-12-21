@@ -1,6 +1,7 @@
 export const maxDuration = 300;
 
 const axios = require('axios');
+const crypto = require('crypto');
 require('dotenv').config();
 
 // ---- Configuration ----
@@ -13,9 +14,7 @@ const EVERREAL_CLIENT_SECRET = process.env.EVERREAL_CLIENT_SECRET;
 const EVERREAL_LISTINGS_URL = process.env.EVERREAL_LISTINGS_URL;
 
 // Public exposé base (used to determine price visibility)
-// === NEW: priceOnRequest ===
 const EVERREAL_PUBLIC_EXPOSE_BASE = 'https://wekagmbh.everreal.co/api/prism/public/expose';
-// ==========================
 
 // ---- 1. Get EverReal Access Token ----
 async function getEverRealToken() {
@@ -150,8 +149,6 @@ async function createFramerItem(collectionId, slug, fieldData) {
   return newItem[0];
 }
 
-// Only include slug in the payload if one is passed.
-// Pass null/undefined to preserve the existing slug (used for inactivation).
 async function updateFramerItem(collectionId, itemId, slug, fieldData) {
   const framer = await getFramerConnection();
   const collection = await framer.getCollection(collectionId);
@@ -161,7 +158,6 @@ async function updateFramerItem(collectionId, itemId, slug, fieldData) {
   await collection.addItems([payload]);
 }
 
-// Build field entry
 function buildFieldEntry(fieldInfo, value) {
   const type = fieldInfo.type;
   if (type === 'string') {
@@ -184,7 +180,7 @@ function buildFieldEntry(fieldInfo, value) {
 }
 
 // =====================================================================
-// Slug helpers (unchanged from earlier fix)
+// Slug helpers (unchanged)
 // =====================================================================
 
 function isUuid(slug) {
@@ -278,19 +274,9 @@ function uniqueSlug(baseSlug, listing, reserved) {
 }
 
 // =====================================================================
-// === NEW: priceOnRequest helpers ===
+// priceOnRequest helpers (unchanged)
 // =====================================================================
 
-/**
- * Fetch the priceUponRequest flag from the public exposé REST endpoint.
- * Returns:
- *   true  → price is hidden (show "Preis auf Anfrage")
- *   false → price is shown
- *   null  → could not determine (network error, missing field, unexpected shape)
- *
- * Note: we call the same endpoint the public website uses, unauthenticated.
- * The reporting GraphQL API does NOT expose this flag (verified via introspection).
- */
 async function getPriceUponRequest(listingId) {
   const url = `${EVERREAL_PUBLIC_EXPOSE_BASE}/${listingId}`;
   try {
@@ -307,20 +293,16 @@ async function getPriceUponRequest(listingId) {
       return null;
     }
     const cd = r.data?.contractDetails;
-    if (!cd) return null; // unexpected shape
+    if (!cd) return null;
     if (cd.priceUponRequest === true) return true;
     if (cd.priceUponRequest === false || cd.priceUponRequest === null) return false;
-    return null; // undefined or unknown type
+    return null;
   } catch (err) {
     console.warn(`⚠️ priceUponRequest fetch failed for ${listingId}: ${err.message}`);
     return null;
   }
 }
 
-/**
- * Run an async function over an array with bounded concurrency.
- * Prevents overwhelming the public endpoint with 80+ parallel requests.
- */
 async function mapWithConcurrency(items, fn, concurrency = 5) {
   const results = new Array(items.length);
   let cursor = 0;
@@ -337,7 +319,7 @@ async function mapWithConcurrency(items, fn, concurrency = 5) {
 }
 
 // =====================================================================
-// Sync
+// Sync (UNCHANGED)
 // =====================================================================
 
 async function sync() {
@@ -356,11 +338,9 @@ async function sync() {
     virtualTourLinksSet: 0,
     slugsMigrated: 0,
     slugsPreserved: 0,
-    // === NEW: priceOnRequest ===
     priceOnRequestTrue: 0,
     priceOnRequestFalse: 0,
     skipped: 0,
-    // ==========================
   };
 
   try {
@@ -373,14 +353,12 @@ async function sync() {
 
     const schema = await getCollectionSchema(FRAMER_COLLECTION_ID);
 
-    // === NEW: fail fast if priceOnRequest field is missing ===
     if (!schema.priceOnRequest) {
       throw new Error(
         'CMS field "priceOnRequest" (boolean) is missing from the Framer Listings collection. ' +
         'Add it manually in Framer before running the sync.'
       );
     }
-    // ========================================================
 
     const existingItems = await getFramerItems(FRAMER_COLLECTION_ID);
     stats.existingItems = existingItems.length;
@@ -401,7 +379,6 @@ async function sync() {
 
     console.log(`📊 Found ${framerMap.size} existing items with matching IDs`);
 
-    // === NEW: fetch price visibility flags for all listings upfront ===
     console.log(`🔎 Fetching price visibility flags for ${listings.length} listings (concurrency 5)...`);
     const priceFetchStart = Date.now();
     const priceFlags = await mapWithConcurrency(
@@ -417,21 +394,17 @@ async function sync() {
     console.log(
       `   → ${hiddenCount} hidden, ${shownCount} shown, ${unknownCount} unknown (took ${priceFetchMs}ms)`
     );
-    // =================================================================
 
-    // Main processing loop (now indexed to access priceFlags[i])
     for (let i = 0; i < listings.length; i++) {
       const listing = listings[i];
       const listingId = String(listing.id);
 
-      // === NEW: skip listings where we couldn't determine visibility ===
       const priceHidden = priceFlags[i];
       if (priceHidden === null) {
         console.warn(`⚠️ Skipping ${listingId} — could not determine price visibility`);
         stats.skipped++;
         continue;
       }
-      // =================================================================
 
       const fieldData = {};
 
@@ -445,7 +418,6 @@ async function sync() {
         if (entry) fieldData[fieldInfo.id] = entry;
       };
 
-      // ---- Existing field mappings ----
       addField('id', listingId);
       addField('title', listing.title);
       addField('type', listing.type);
@@ -471,7 +443,6 @@ async function sync() {
       console.log(`🔗 Generated virtualTourLink for ${listingId}: ${exposeUrl}`);
       stats.virtualTourLinksSet++;
 
-      // === NEW: write the visibility flag ===
       addField('priceOnRequest', priceHidden);
       if (priceHidden) {
         stats.priceOnRequestTrue++;
@@ -479,9 +450,7 @@ async function sync() {
       } else {
         stats.priceOnRequestFalse++;
       }
-      // ======================================
 
-      // ---- Slug handling (unchanged) ----
       const existingItem = framerMap.get(listingId);
       let slugToWrite = null;
 
@@ -516,7 +485,6 @@ async function sync() {
       }
     }
 
-    // ---- Inactivate old listings (unchanged, slug NOT touched) ----
     const fetchedIds = new Set(listings.map(l => l.id));
     for (const [listingId, item] of framerMap) {
       if (!fetchedIds.has(listingId)) {
@@ -587,12 +555,432 @@ async function disconnectFramer() {
   }
 }
 
-// ---- Vercel Handler (unchanged) ----
+// =====================================================================
+// NEW: Execution metadata + report rendering
+// =====================================================================
+
+function generateExecutionId() {
+  try {
+    return crypto.randomUUID();
+  } catch (e) {
+    return `exec-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+function formatDuration(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return '—';
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 60000) return `${(ms / 1000).toFixed(1)} s`;
+  const m = Math.floor(ms / 60000);
+  const s = Math.round((ms % 60000) / 1000);
+  return `${m}m ${s}s`;
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  );
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]);
+}
+
+function renderReport({ success, stats, execution, error }) {
+  const s = stats || {
+    listingsFetched: 0, existingItems: 0, created: 0, updated: 0,
+    inactivated: 0, virtualTourLinksSet: 0, slugsMigrated: 0,
+    slugsPreserved: 0, priceOnRequestTrue: 0, priceOnRequestFalse: 0, skipped: 0,
+  };
+
+  const isError = !success;
+  const statusClass = isError ? 'error' : 'success';
+  const statusLabel = isError ? 'FAILED' : 'SUCCESSFUL';
+  const statusMessage = isError
+    ? 'Property synchronization encountered an error.'
+    : 'Property synchronization completed successfully.';
+
+  const dateStr = formatDate(execution.timestamp);
+  const durationStr = formatDuration(execution.durationMs);
+  const errorBlock = isError && error
+    ? `<div class="error-detail"><span class="error-detail-label">Error</span><span class="error-detail-value">${escapeHtml(error)}</span></div>`
+    : '';
+
+  const tile = (label, value, accent = '') =>
+    `<div class="metric-tile${accent ? ` accent-${accent}` : ''}"><div class="metric-label">${escapeHtml(label)}</div><div class="metric-value">${escapeHtml(String(value))}</div></div>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EverReal → Framer | Synchronization Report</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: #eef2f6;
+    color: #0f172a;
+    line-height: 1.5;
+    padding: 24px 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+  }
+  /* Header */
+  .header {
+    background: #0f172a;
+    color: #ffffff;
+    padding: 32px 40px;
+  }
+  .header-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: rgba(96, 165, 250, 0.15);
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    color: #93c5fd;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-bottom: 2px;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #94a3b8;
+    font-weight: 500;
+  }
+  .tagline {
+    font-size: 13px;
+    color: #cbd5e1;
+    padding-top: 14px;
+    border-top: 1px solid rgba(148, 163, 184, 0.15);
+  }
+  /* Status */
+  .status-banner {
+    padding: 28px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+  }
+  .status-left {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .status-badge.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+  .status-badge.error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+  .status-badge .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: currentColor; opacity: 0.9;
+  }
+  .status-message {
+    font-size: 15px;
+    color: #334155;
+    font-weight: 500;
+  }
+  .direction-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+  }
+  /* Meta */
+  .meta-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .meta-item {
+    background: #f8fafc;
+    padding: 16px 40px;
+  }
+  .meta-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .meta-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+  .meta-value.mono {
+    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    word-break: break-all;
+  }
+  /* Metrics */
+  .metrics { padding: 32px 40px; }
+  .section { margin-bottom: 32px; }
+  .section:last-child { margin-bottom: 0; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #475569;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .section-header::before {
+    content: '';
+    display: block;
+    width: 3px;
+    height: 14px;
+    background: #3b82f6;
+    border-radius: 2px;
+  }
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+  }
+  .metric-tile {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .metric-label {
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .metric-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .metric-tile.accent-green .metric-value { color: #059669; }
+  .metric-tile.accent-blue .metric-value { color: #2563eb; }
+  .metric-tile.accent-amber .metric-value { color: #d97706; }
+  .metric-tile.accent-slate .metric-value { color: #475569; }
+  /* Error block */
+  .error-detail {
+    margin: 0 40px 24px;
+    padding: 14px 18px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .error-detail-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #991b1b;
+    font-weight: 700;
+  }
+  .error-detail-value {
+    font-size: 13px;
+    color: #7f1d1d;
+    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Monaco, Consolas, monospace;
+    word-break: break-word;
+  }
+  /* Footer */
+  .footer {
+    padding: 24px 40px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    text-align: center;
+  }
+  .footer-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 2px;
+  }
+  .footer-sub {
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 8px;
+  }
+  .footer-credit {
+    font-size: 12px;
+    color: #475569;
+    font-weight: 600;
+  }
+  /* Responsive */
+  @media (max-width: 720px) {
+    body { padding: 12px 8px; }
+    .header, .status-banner, .metrics, .footer { padding-left: 20px; padding-right: 20px; }
+    .meta-bar { grid-template-columns: 1fr; }
+    .meta-item { padding: 12px 20px; }
+    .metric-grid { grid-template-columns: repeat(2, 1fr); }
+    .status-banner { flex-direction: column; align-items: flex-start; }
+    .header-top { flex-wrap: wrap; }
+    .error-detail { margin-left: 20px; margin-right: 20px; }
+  }
+  @media (max-width: 420px) {
+    .metric-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="header">
+    <div class="header-top">
+      <div class="brand-mark">E→F</div>
+      <div>
+        <h1>EverReal → Framer</h1>
+        <p class="subtitle">Custom Property Synchronization System</p>
+      </div>
+    </div>
+    <p class="tagline">Automated Property Data Synchronization</p>
+  </header>
+
+  <section class="status-banner">
+    <div class="status-left">
+      <span class="status-badge ${statusClass}"><span class="dot"></span>${statusLabel}</span>
+      <span class="status-message">${escapeHtml(statusMessage)}</span>
+    </div>
+    <span class="direction-chip">EverReal → Framer CMS</span>
+  </section>
+
+  <section class="meta-bar">
+    <div class="meta-item">
+      <div class="meta-label">Executed</div>
+      <div class="meta-value">${escapeHtml(dateStr)}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Execution ID</div>
+      <div class="meta-value mono">${escapeHtml(execution.id)}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Duration</div>
+      <div class="meta-value">${escapeHtml(durationStr)}</div>
+    </div>
+  </section>
+
+  ${errorBlock}
+
+  <section class="metrics">
+    <div class="section">
+      <div class="section-header">Property Synchronization</div>
+      <div class="metric-grid">
+        ${tile('Listings fetched', s.listingsFetched)}
+        ${tile('Existing items', s.existingItems)}
+        ${tile('Created', s.created, 'green')}
+        ${tile('Updated', s.updated, 'blue')}
+        ${tile('Inactivated', s.inactivated, 'amber')}
+        ${tile('Skipped', s.skipped, s.skipped > 0 ? 'amber' : 'slate')}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">Data Enrichment</div>
+      <div class="metric-grid">
+        ${tile('Virtual tour links set', s.virtualTourLinksSet)}
+        ${tile('Slugs migrated', s.slugsMigrated)}
+        ${tile('Slugs preserved', s.slugsPreserved)}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">Pricing Configuration</div>
+      <div class="metric-grid">
+        ${tile('Price on request enabled', s.priceOnRequestTrue)}
+        ${tile('Standard pricing', s.priceOnRequestFalse)}
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="footer-title">Custom EverReal–Framer Integration</div>
+    <div class="footer-sub">Property data synchronization and CMS automation.</div>
+    <div class="footer-credit">Developed and maintained by Papson Builds.</div>
+  </footer>
+</div>
+</body>
+</html>`;
+}
+
+// =====================================================================
+// Vercel Handler (extended, JSON path preserved)
+// =====================================================================
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }
+
+  // Report mode is opt-in. Default behavior (cron) is unchanged.
+  const wantsHtml =
+    req.query && (req.query.report === 'html' || req.query.report === '1' || req.query.report === 'true');
+
+  const executionStart = Date.now();
+  const executionId = generateExecutionId();
+  const executionTimestamp = new Date().toISOString();
+
+  // Used only for the HTML report; never added to the JSON response.
+  const execution = { id: executionId, timestamp: executionTimestamp, durationMs: 0 };
 
   try {
     console.log('🔄 Vercel cron: Starting sync...');
@@ -607,13 +995,33 @@ module.exports = async function handler(req, res) {
       console.log('ℹ️ No changes detected; skipping publish.');
     }
 
-    res.status(200).json({
-      message: 'Sync completed successfully',
-      stats: stats,
-    });
+    execution.durationMs = Date.now() - executionStart;
+
+    if (wantsHtml) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(200).send(renderReport({ success: true, stats, execution }));
+    } else {
+      // EXACT original JSON shape — do not modify.
+      res.status(200).json({
+        message: 'Sync completed successfully',
+        stats: stats,
+      });
+    }
   } catch (error) {
     console.error('❌ Vercel cron: Sync failed:', error.message);
-    res.status(500).json({ error: error.message });
+    execution.durationMs = Date.now() - executionStart;
+
+    if (wantsHtml) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(500).send(
+        renderReport({ success: false, stats: null, execution, error: error.message })
+      );
+    } else {
+      // EXACT original JSON shape — do not modify.
+      res.status(500).json({ error: error.message });
+    }
   } finally {
     await disconnectFramer();
   }

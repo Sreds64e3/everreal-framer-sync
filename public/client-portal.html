@@ -1,0 +1,383 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101828">
+  <title>Client Services & Billing | Papson Builds</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --ink: #172033;
+      --muted: #697386;
+      --accent: #172f50;
+      --line: #e7eaf0;
+      --green: #16845b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.6;
+    }
+
+    .container {
+      width: min(760px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    header {
+      background: #101828;
+      color: white;
+      padding: 22px 0;
+    }
+
+    .header-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand {
+      font-weight: 800;
+      font-size: 19px;
+      letter-spacing: 1.5px;
+    }
+
+    .brand small {
+      display: block;
+      color: #aeb9c9;
+      font-size: 10px;
+      font-weight: 400;
+      letter-spacing: 2px;
+    }
+
+    .languages {
+      display: flex;
+      gap: 5px;
+    }
+
+    .languages button {
+      border: 1px solid #526078;
+      border-radius: 7px;
+      padding: 7px 11px;
+      background: transparent;
+      color: white;
+      cursor: pointer;
+    }
+
+    .languages button.active {
+      background: white;
+      color: #101828;
+    }
+
+    main { padding: 38px 0 55px; }
+
+    .intro { margin-bottom: 26px; }
+
+    .eyebrow {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      font-size: clamp(26px, 5vw, 36px);
+      line-height: 1.2;
+      margin: 8px 0;
+    }
+
+    h2 { font-size: 20px; margin: 0 0 8px; }
+
+    p { margin: 8px 0; }
+
+    .muted { color: var(--muted); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 25px;
+      margin-top: 18px;
+      box-shadow: 0 5px 20px rgba(16, 24, 40, .035);
+    }
+
+    .invoice-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status {
+      display: inline-block;
+      border-radius: 30px;
+      background: #fff4df;
+      color: #9a5b00;
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .amount {
+      font-size: 35px;
+      font-weight: 800;
+      margin: 15px 0 2px;
+      letter-spacing: -1px;
+    }
+
+    .details {
+      padding: 14px 0;
+      margin: 15px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    ul { padding-left: 20px; }
+    li { margin: 7px 0; }
+
+    .button {
+      display: block;
+      width: 100%;
+      text-align: center;
+      padding: 14px 18px;
+      margin-top: 18px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: white;
+      text-decoration: none;
+      font-weight: 700;
+      border: 0;
+      font-size: 15px;
+    }
+
+    .button.disabled {
+      background: #e8ebf0;
+      color: #788397;
+      cursor: not-allowed;
+    }
+
+    .recurring {
+      border-left: 4px solid var(--accent);
+    }
+
+    .monthly {
+      font-size: 29px;
+      font-weight: 800;
+      margin: 12px 0;
+    }
+
+    .date-box {
+      background: #f4f6f9;
+      padding: 13px 15px;
+      border-radius: 9px;
+      margin-top: 15px;
+    }
+
+    footer {
+      padding: 25px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 480px) {
+      .card { padding: 19px; }
+      .header-inner { align-items: flex-start; }
+      .brand { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container header-inner">
+    <div class="brand">
+      PAPSON BUILDS
+      <small>CLIENT SERVICES & BILLING</small>
+    </div>
+
+    <div class="languages" aria-label="Language selection">
+      <button class="active" data-lang="de">DE</button>
+      <button data-lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="intro">
+    <div class="eyebrow" data-i18n="portal">Client billing portal</div>
+    <h1 data-i18n="welcome">Willkommen, Borgmann | Frank</h1>
+    <p class="muted" data-i18n="intro">
+      Ihre Projektzahlungen und laufenden Serviceleistungen im Überblick.
+    </p>
+  </section>
+
+  <section class="card">
+    <div class="invoice-top">
+      <div>
+        <div class="eyebrow" data-i18n="invoice">Outstanding invoice</div>
+        <h2 data-i18n="phase">Phase 3.4 – SEO-Optimierung</h2>
+      </div>
+      <span class="status" data-i18n="outstanding">Ausstehend</span>
+    </div>
+
+    <div class="amount">€220.00</div>
+    <p class="muted" data-i18n="oneTime">Einmalige Zahlung · Phase 3.4</p>
+
+    <div class="details">
+      <p data-i18n="seoDescription">
+        Verbesserung des Seitentitels für Google und Implementierung
+        strukturierter LocalBusiness-Daten.
+      </p>
+      <ul>
+        <li data-i18n="seo1">Aussagekräftiger SEO-Seitentitel mit regionalem Bezug.</li>
+        <li data-i18n="seo2">LocalBusiness Structured Data.</li>
+        <li data-i18n="seo3">Geschäftsadresse, Telefonnummer und Öffnungszeiten.</li>
+      </ul>
+    </div>
+
+    <a
+      class="button"
+      href="REPLACE_WITH_FLUTTERWAVE_ONE_TIME_LINK"
+      target="_blank"
+      rel="noopener noreferrer"
+      data-i18n="payInvoice">
+      Rechnung jetzt bezahlen · €220
+    </a>
+
+    <p class="muted" style="font-size:12px" data-i18n="secure">
+      Sichere Zahlungsabwicklung über Flutterwave.
+    </p>
+  </section>
+
+  <section class="card recurring">
+    <div class="eyebrow" data-i18n="ongoing">Ongoing service</div>
+    <h2 data-i18n="hosting">Hosting-Infrastruktur & technischer Support</h2>
+
+    <div class="monthly">€220 <span style="font-size:15px;font-weight:500" data-i18n="perMonth">/ Monat</span></div>
+
+    <p data-i18n="serviceDescription">
+      Laufende Betreuung der EverReal–Framer-Integration und technische Unterstützung.
+    </p>
+
+    <ul>
+      <li data-i18n="service1">Hosting und Überwachung der Integrationsinfrastruktur.</li>
+      <li data-i18n="service2">Unterstützung bei der Immobiliendatensynchronisierung.</li>
+      <li data-i18n="service3">Technische Wartung und Fehlerbehebung.</li>
+    </ul>
+
+    <div class="date-box">
+      <strong data-i18n="nextPayment">Geplanter Beginn</strong>
+      <div>8. Januar 2027</div>
+      <p class="muted" style="font-size:12px" data-i18n="futureNote">
+        Die monatliche Zahlungsvereinbarung wird zu diesem Zeitpunkt separat eingerichtet.
+      </p>
+    </div>
+
+    <button class="button disabled" disabled data-i18n="notAvailable">
+      Monatliche Zahlung – ab 8. Januar 2027
+    </button>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    © 2026 Papson Builds · <span data-i18n="footer">Professionelle Web- und Integrationslösungen</span>
+  </div>
+</footer>
+
+<script>
+  const translations = {
+    de: {
+      portal: "KUNDENPORTAL · ZAHLUNGSÜBERSICHT",
+      welcome: "Willkommen, Borgmann | Frank",
+      intro: "Ihre Projektzahlungen und laufenden Serviceleistungen im Überblick.",
+      invoice: "OFFENE RECHNUNG",
+      phase: "Phase 3.4 – SEO-Optimierung & strukturierte Daten",
+      outstanding: "Ausstehend",
+      oneTime: "Einmalige Zahlung · Abgeschlossene Phase 3.4",
+      seoDescription: "Verbesserung des Seitentitels für Google und Implementierung strukturierter Daten für lokale Unternehmen.",
+      seo1: "Aussagekräftiger SEO-Seitentitel mit regionalem Bezug.",
+      seo2: "Implementierung strukturierter LocalBusiness-Daten.",
+      seo3: "Geschäftsadresse, Telefonnummer und Öffnungszeiten.",
+      payInvoice: "Rechnung jetzt bezahlen · €220",
+      secure: "Sichere Zahlungsabwicklung über Flutterwave.",
+      ongoing: "LAUFENDE SERVICELEISTUNG",
+      hosting: "Hosting-Infrastruktur & technischer Support",
+      perMonth: "/ Monat",
+      serviceDescription: "Laufende Betreuung der EverReal–Framer-Integration und technische Unterstützung.",
+      service1: "Hosting und Überwachung der Integrationsinfrastruktur.",
+      service2: "Unterstützung bei der Immobiliendatensynchronisierung.",
+      service3: "Technische Wartung und Fehlerbehebung.",
+      nextPayment: "Geplanter Beginn",
+      futureNote: "Die monatliche Zahlungsvereinbarung wird zu diesem Zeitpunkt separat eingerichtet.",
+      notAvailable: "Monatliche Zahlung – ab 8. Januar 2027",
+      footer: "Professionelle Web- und Integrationslösungen"
+    },
+    en: {
+      portal: "CLIENT PORTAL · PAYMENT OVERVIEW",
+      welcome: "Welcome, Borgmann | Frank",
+      intro: "An overview of your project payments and ongoing services.",
+      invoice: "OUTSTANDING INVOICE",
+      phase: "Phase 3.4 – SEO Optimisation & Structured Data",
+      outstanding: "Outstanding",
+      oneTime: "One-time payment · Completed Phase 3.4",
+      seoDescription: "Improvement of the Google page title and implementation of structured data for local businesses.",
+      seo1: "More descriptive SEO page title with regional relevance.",
+      seo2: "Implementation of LocalBusiness structured data.",
+      seo3: "Business address, telephone number and opening hours.",
+      payInvoice: "Pay invoice now · €220",
+      secure: "Secure payment processing through Flutterwave.",
+      ongoing: "ONGOING SERVICE",
+      hosting: "Hosting Infrastructure & Technical Support",
+      perMonth: "/ month",
+      serviceDescription: "Ongoing management of the EverReal–Framer integration and technical support.",
+      service1: "Hosting and monitoring of integration infrastructure.",
+      service2: "Support for property data synchronisation.",
+      service3: "Technical maintenance and troubleshooting.",
+      nextPayment: "Planned start date",
+      futureNote: "The monthly payment arrangement will be set up separately on this date.",
+      notAvailable: "Monthly payment – from January 8, 2027",
+      footer: "Professional web and integration solutions"
+    }
+  };
+
+  const buttons = document.querySelectorAll("[data-lang]");
+
+  function setLanguage(lang) {
+    document.documentElement.lang = lang;
+
+    document.querySelectorAll("[data-i18n]").forEach(element => {
+      const key = element.dataset.i18n;
+      if (translations[lang][key]) {
+        element.textContent = translations[lang][key];
+      }
+    });
+
+    buttons.forEach(button => {
+      button.classList.toggle("active", button.dataset.lang === lang);
+    });
+  }
+
+  buttons.forEach(button => {
+    button.addEventListener("click", () => setLanguage(button.dataset.lang));
+  });
+
+  setLanguage("de");
+</script>
+
+</body>
+</html>

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -6,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101828">
   <title>Client Services & Billing | Papson Builds</title>
+
   <style>
     :root {
       --bg: #f5f6f8;
@@ -14,7 +14,6 @@
       --muted: #697386;
       --accent: #172f50;
       --line: #e7eaf0;
-      --green: #16845b;
     }
 
     * { box-sizing: border-box; }
@@ -136,6 +135,12 @@
       letter-spacing: -1px;
     }
 
+    .reference {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 7px;
+    }
+
     .details {
       padding: 14px 0;
       margin: 15px 0;
@@ -165,6 +170,7 @@
       background: #e8ebf0;
       color: #788397;
       cursor: not-allowed;
+      pointer-events: none;
     }
 
     .recurring {
@@ -191,8 +197,6 @@
       font-size: 12px;
     }
 
-    [hidden] { display: none !important; }
-
     @media (max-width: 480px) {
       .card { padding: 19px; }
       .header-inner { align-items: flex-start; }
@@ -200,25 +204,27 @@
     }
   </style>
 </head>
+
 <body>
 
 <header>
   <div class="container header-inner">
     <div class="brand">
       PAPSON BUILDS
-      <small>CLIENT SERVICES & BILLING</small>
+      <small data-i18n="brandSubtitle">CLIENT SERVICES & BILLING</small>
     </div>
 
     <div class="languages" aria-label="Language selection">
-      <button class="active" data-lang="de">DE</button>
-      <button data-lang="en">EN</button>
+      <button type="button" class="active" data-lang="de" aria-pressed="true">DE</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
     </div>
   </div>
 </header>
 
 <main class="container">
+
   <section class="intro">
-    <div class="eyebrow" data-i18n="portal">Client billing portal</div>
+    <div class="eyebrow" data-i18n="portal">KUNDENPORTAL · ZAHLUNGSÜBERSICHT</div>
     <h1 data-i18n="welcome">Willkommen, Borgmann | Frank</h1>
     <p class="muted" data-i18n="intro">
       Ihre Projektzahlungen und laufenden Serviceleistungen im Überblick.
@@ -226,48 +232,64 @@
   </section>
 
   <section class="card">
+
     <div class="invoice-top">
       <div>
-        <div class="eyebrow" data-i18n="invoice">Outstanding invoice</div>
-        <h2 data-i18n="phase">Phase 3.4 – SEO-Optimierung</h2>
+        <div class="eyebrow" data-i18n="invoice">OFFENE RECHNUNG</div>
+        <h2 data-i18n="phase">Phase 3.4 – SEO-Optimierung & strukturierte Daten</h2>
       </div>
+
       <span class="status" data-i18n="outstanding">Ausstehend</span>
     </div>
 
     <div class="amount">€220.00</div>
-    <p class="muted" data-i18n="oneTime">Einmalige Zahlung · Phase 3.4</p>
+
+    <div class="reference">
+      <span data-i18n="referenceLabel">Rechnungsreferenz:</span>
+      <strong>PB-BF-034</strong>
+    </div>
+
+    <p class="muted" data-i18n="oneTime">
+      Einmalige Zahlung · Abgeschlossene Phase 3.4
+    </p>
 
     <div class="details">
       <p data-i18n="seoDescription">
-        Verbesserung des Seitentitels für Google und Implementierung
-        strukturierter LocalBusiness-Daten.
+        Verbesserung des Seitentitels für Google und Implementierung strukturierter Daten für lokale Unternehmen.
       </p>
+
       <ul>
         <li data-i18n="seo1">Aussagekräftiger SEO-Seitentitel mit regionalem Bezug.</li>
-        <li data-i18n="seo2">LocalBusiness Structured Data.</li>
+        <li data-i18n="seo2">Implementierung strukturierter LocalBusiness-Daten.</li>
         <li data-i18n="seo3">Geschäftsadresse, Telefonnummer und Öffnungszeiten.</li>
       </ul>
     </div>
 
     <a
-      class="button"
-      href="https://flutterwave.com/pay/oyhwmnoulduv"
-      target="_blank"
-      rel="noopener noreferrer"
-      data-i18n="payInvoice">
-      Rechnung jetzt bezahlen · €220
+      id="oneTimePayment"
+      class="button disabled"
+      aria-disabled="true"
+      data-i18n="paymentUnavailable">
+      Zahlungslink wird vorbereitet
     </a>
 
     <p class="muted" style="font-size:12px" data-i18n="secure">
       Sichere Zahlungsabwicklung über Flutterwave.
     </p>
+
   </section>
 
   <section class="card recurring">
-    <div class="eyebrow" data-i18n="ongoing">Ongoing service</div>
-    <h2 data-i18n="hosting">Hosting-Infrastruktur & technischer Support</h2>
 
-    <div class="monthly">€220 <span style="font-size:15px;font-weight:500" data-i18n="perMonth">/ Monat</span></div>
+    <div class="eyebrow" data-i18n="ongoing">LAUFENDE SERVICELEISTUNG</div>
+
+    <h2 data-i18n="hosting">
+      Hosting-Infrastruktur & technischer Support
+    </h2>
+
+    <div class="monthly">
+      €220 <span style="font-size:15px;font-weight:500" data-i18n="perMonth">/ Monat</span>
+    </div>
 
     <p data-i18n="serviceDescription">
       Laufende Betreuung der EverReal–Framer-Integration und technische Unterstützung.
@@ -281,38 +303,53 @@
 
     <div class="date-box">
       <strong data-i18n="nextPayment">Geplanter Beginn</strong>
-      <div>8. Januar 2027</div>
+      <div data-i18n="startDate">8. Januar 2027</div>
+
       <p class="muted" style="font-size:12px" data-i18n="futureNote">
         Die monatliche Zahlungsvereinbarung wird zu diesem Zeitpunkt separat eingerichtet.
       </p>
     </div>
 
-    <button class="button disabled" disabled data-i18n="notAvailable">
+    <button
+      type="button"
+      class="button disabled"
+      disabled
+      data-i18n="notAvailable">
       Monatliche Zahlung – ab 8. Januar 2027
     </button>
+
   </section>
+
 </main>
 
 <footer>
   <div class="container">
-    © 2026 Papson Builds · <span data-i18n="footer">Professionelle Web- und Integrationslösungen</span>
+    © 2026 Papson Builds ·
+    <span data-i18n="footer">Professionelle Web- und Integrationslösungen</span>
   </div>
 </footer>
 
 <script>
+  // Add the actual one-time Flutterwave link here later.
+  const ONE_TIME_PAYMENT_URL =
+    "https://flutterwave.com/pay/qtvyzpwfsaue";
+
   const translations = {
     de: {
+      brandSubtitle: "CLIENT SERVICES & BILLING",
       portal: "KUNDENPORTAL · ZAHLUNGSÜBERSICHT",
       welcome: "Willkommen, Borgmann | Frank",
       intro: "Ihre Projektzahlungen und laufenden Serviceleistungen im Überblick.",
       invoice: "OFFENE RECHNUNG",
       phase: "Phase 3.4 – SEO-Optimierung & strukturierte Daten",
       outstanding: "Ausstehend",
+      referenceLabel: "Rechnungsreferenz:",
       oneTime: "Einmalige Zahlung · Abgeschlossene Phase 3.4",
       seoDescription: "Verbesserung des Seitentitels für Google und Implementierung strukturierter Daten für lokale Unternehmen.",
       seo1: "Aussagekräftiger SEO-Seitentitel mit regionalem Bezug.",
       seo2: "Implementierung strukturierter LocalBusiness-Daten.",
       seo3: "Geschäftsadresse, Telefonnummer und Öffnungszeiten.",
+      paymentUnavailable: "Zahlungslink wird vorbereitet",
       payInvoice: "Rechnung jetzt bezahlen · €220",
       secure: "Sichere Zahlungsabwicklung über Flutterwave.",
       ongoing: "LAUFENDE SERVICELEISTUNG",
@@ -323,22 +360,28 @@
       service2: "Unterstützung bei der Immobiliendatensynchronisierung.",
       service3: "Technische Wartung und Fehlerbehebung.",
       nextPayment: "Geplanter Beginn",
+      startDate: "8. Januar 2027",
       futureNote: "Die monatliche Zahlungsvereinbarung wird zu diesem Zeitpunkt separat eingerichtet.",
       notAvailable: "Monatliche Zahlung – ab 8. Januar 2027",
-      footer: "Professionelle Web- und Integrationslösungen"
+      footer: "Professionelle Web- und Integrationslösungen",
+      pageTitle: "Kundenportal & Abrechnung | Papson Builds"
     },
+
     en: {
+      brandSubtitle: "CLIENT SERVICES & BILLING",
       portal: "CLIENT PORTAL · PAYMENT OVERVIEW",
       welcome: "Welcome, Borgmann | Frank",
       intro: "An overview of your project payments and ongoing services.",
       invoice: "OUTSTANDING INVOICE",
       phase: "Phase 3.4 – SEO Optimisation & Structured Data",
       outstanding: "Outstanding",
+      referenceLabel: "Invoice reference:",
       oneTime: "One-time payment · Completed Phase 3.4",
       seoDescription: "Improvement of the Google page title and implementation of structured data for local businesses.",
       seo1: "More descriptive SEO page title with regional relevance.",
       seo2: "Implementation of LocalBusiness structured data.",
       seo3: "Business address, telephone number and opening hours.",
+      paymentUnavailable: "Payment link will be added shortly",
       payInvoice: "Pay invoice now · €220",
       secure: "Secure payment processing through Flutterwave.",
       ongoing: "ONGOING SERVICE",
@@ -349,31 +392,69 @@
       service2: "Support for property data synchronisation.",
       service3: "Technical maintenance and troubleshooting.",
       nextPayment: "Planned start date",
+      startDate: "January 8, 2027",
       futureNote: "The monthly payment arrangement will be set up separately on this date.",
       notAvailable: "Monthly payment – from January 8, 2027",
-      footer: "Professional web and integration solutions"
+      footer: "Professional web and integration solutions",
+      pageTitle: "Client Services & Billing | Papson Builds"
     }
   };
 
-  const buttons = document.querySelectorAll("[data-lang]");
+  const languageButtons = document.querySelectorAll("[data-lang]");
+  const paymentButton = document.getElementById("oneTimePayment");
+
+  function configurePaymentButton(lang) {
+    const url = ONE_TIME_PAYMENT_URL.trim();
+    const hasRealLink =
+      url.startsWith("https://") &&
+      !url.includes("REPLACE_WITH");
+
+    if (hasRealLink) {
+      paymentButton.href = url;
+      paymentButton.target = "_blank";
+      paymentButton.rel = "noopener noreferrer";
+      paymentButton.classList.remove("disabled");
+      paymentButton.removeAttribute("aria-disabled");
+      paymentButton.textContent = translations[lang].payInvoice;
+    } else {
+      paymentButton.removeAttribute("href");
+      paymentButton.removeAttribute("target");
+      paymentButton.removeAttribute("rel");
+      paymentButton.classList.add("disabled");
+      paymentButton.setAttribute("aria-disabled", "true");
+      paymentButton.textContent =
+        translations[lang].paymentUnavailable;
+    }
+  }
 
   function setLanguage(lang) {
+    const dictionary = translations[lang];
+
     document.documentElement.lang = lang;
+    document.title = dictionary.pageTitle;
 
     document.querySelectorAll("[data-i18n]").forEach(element => {
       const key = element.dataset.i18n;
-      if (translations[lang][key]) {
-        element.textContent = translations[lang][key];
+
+      if (dictionary[key]) {
+        element.textContent = dictionary[key];
       }
     });
 
-    buttons.forEach(button => {
-      button.classList.toggle("active", button.dataset.lang === lang);
+    languageButtons.forEach(button => {
+      const isActive = button.dataset.lang === lang;
+
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
     });
+
+    configurePaymentButton(lang);
   }
 
-  buttons.forEach(button => {
-    button.addEventListener("click", () => setLanguage(button.dataset.lang));
+  languageButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      setLanguage(button.dataset.lang);
+    });
   });
 
   setLanguage("de");
